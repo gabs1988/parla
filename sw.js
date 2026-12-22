@@ -2,7 +2,7 @@
    A cada versão nova do app, aumente VERSAO: o celular baixa a versão nova e mostra
    "Nova versão disponível". As frases e o histórico ficam no IndexedDB e não são afetados. */
 
-const VERSAO = "parla-v2";
+const VERSAO = "parla-v3";
 const ARQUIVOS = [
   "./",
   "./index.html",

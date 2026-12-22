@@ -149,7 +149,7 @@ function cartaoGeral(g) {
     ["Frases no banco", g.total, ""], ["Já apareceram para você", g.praticadas, ""], ["Respostas", g.tentativas, ""],
     ["✔ Acertou", v(g.acertos, p[0]), "verde-t"], ["✘ Errou", v(g.erros, p[1]), "vermelho-t"],
     ["? Não sabia", v(g.nao_sei, p[2]), "ambar-t"],
-    ["Seconda chance (acertou)", g.chance_total ? `${g.chance_acertos} de ${g.chance_total}` : "—", "ambar-t"],
+    ["2ª chance / revisão (acertou)", g.chance_total ? `${g.chance_acertos} de ${g.chance_total}` : "—", "ambar-t"],
     ["Rodadas feitas", E.hist.dados.rodadas.length, ""],
   ];
   return `
@@ -200,7 +200,9 @@ function lezioniDaSettimana(chave) {
 }
 
 // ================================================================ treino
-function comecar(frases, aleatoria) {
+// revisao = true: "Repetir para revisar" logo depois de ver as respostas. A rodada inteira
+// vale como segunda chance (guardada à parte, sem contar na taxa nem para "dominada").
+function comecar(frases, aleatoria, revisao = false) {
   E.hist.encerrarRodada();
   frases = [...frases];
   if (aleatoria) {
@@ -209,7 +211,7 @@ function comecar(frases, aleatoria) {
     frases.sort((a, b) => a.modulo - b.modulo || a.settimana - b.settimana || a.lezione - b.lezione || a.ordem - b.ordem);
   }
   E.rodada = { frases, originais: [...frases], pos: 0, acertos: 0, erros: 0, nao_sei: 0, revisar: [],
-               aleatoria, inicioChance: null, chanceTotal: 0, chanceAcertos: 0 };
+               aleatoria, revisao, inicioChance: revisao ? 0 : null, chanceTotal: 0, chanceAcertos: 0 };
   E.hist.iniciarRodada(frases);
   if (E.tela === "inicio") history.pushState({ parla: "treino" }, "");
   E.tela = "treino";
@@ -254,6 +256,11 @@ function emSegundaChance() {
 function placar() {
   const r = E.rodada, total = r.frases.length;
   const feitas = r.pos + (E.respondida ? 1 : 0);
+  if (r.revisao) {
+    $("#t-placar").innerHTML = `<b>Revisão ${Math.min(r.pos + 1, total)}/${total}</b> <span class="verde-t">✔${r.chanceAcertos}</span> <span class="vermelho-t">✘${r.chanceTotal - r.chanceAcertos}</span>`;
+    $("#t-prog").style.width = `${total ? (100 * feitas) / total : 0}%`;
+    return;
+  }
   const pos = r.inicioChance !== null && r.pos >= r.inicioChance
     ? `2ª chance ${r.pos - r.inicioChance + 1}/${total - r.inicioChance}`
     : `${Math.min(r.pos + 1, total)}/${total}`;
@@ -276,7 +283,8 @@ function proxima() {
   E.respondida = false;
   const chance = emSegundaChance();
   const perg = $("#t-perg");
-  perg.textContent = chance ? "SECONDA CHANCE · você viu esta resposta há pouco" : "COME SI DICE IN ITALIANO?";
+  perg.textContent = !chance ? "COME SI DICE IN ITALIANO?"
+    : E.rodada.revisao ? "REVISÃO · não conta na taxa de acerto" : "SECONDA CHANCE · você viu esta resposta há pouco";
   perg.classList.toggle("ambar-t", chance);
   $("#t-local").textContent = `M${f.modulo} · Sett. ${f.settimana} · Lez. ${f.lezione}`;
   $("#t-pt").textContent = f.pt;
@@ -332,6 +340,8 @@ function conferir(desistiu) {
     r.chanceTotal += 1;
     if (res.certo) r.chanceAcertos += 1;
     E.hist.registrarChance(E.atual, res.certo);
+    // na revisão, o que errar de novo pode ser repetido mais uma vez
+    if (r.revisao && !res.certo) r.revisar.push([E.atual, desistiu ? "nao_sei" : "erro"]);
   } else if (res.certo) {
     r.acertos += 1;
     E.hist.registrar(E.atual, "certo");
@@ -406,16 +416,22 @@ function fim() {
     : taxa >= 0.9 ? "Bravissimo!" : taxa >= 0.7 ? "Bravo!" : taxa >= 0.5 ? "Ci siamo quasi!" : "Forza, si ricomincia!";
   E.ultimaRodada = r;
 
-  app().innerHTML = `
-    <div class="faixa"><i></i><i></i><i></i></div>
-    <main class="cartao fim">
-      <h2>${frase}</h2>
+  const topo = r.revisao
+    ? `<h2>${!r.chanceTotal ? "Revisão encerrada" : r.chanceAcertos === r.chanceTotal ? "Bravo, tutto fissato!" : "Revisão feita"}</h2>
+      <p class="enorme ambar-t">${r.chanceAcertos}/${r.chanceTotal}</p>
+      <p class="suave">acertos na revisão · guardados como seconda chance, sem contar na taxa de acerto</p>`
+    : `<h2>${frase}</h2>
       <p class="enorme ${cor}">${respondidas ? pct(taxa) : "—"}</p>
       <p class="suave">de acerto em ${plural(respondidas, "frase", "frases")}</p>
       ${respondidas ? `<p class="trio-fim"><span class="verde-t">✔ ${r.acertos} ${r.acertos === 1 ? "certa" : "certas"}</span>
         <span class="vermelho-t">✘ ${r.erros} ${r.erros === 1 ? "errada" : "erradas"}</span>
         <span class="ambar-t">? ${r.nao_sei} não sabia</span></p>` : ""}
-      ${r.chanceTotal ? `<p class="ambar-t">Seconda chance: acertou ${r.chanceAcertos} de ${r.chanceTotal} que você não sabia</p>` : ""}
+      ${r.chanceTotal ? `<p class="ambar-t">Seconda chance: acertou ${r.chanceAcertos} de ${r.chanceTotal} que você não sabia</p>` : ""}`;
+
+  app().innerHTML = `
+    <div class="faixa"><i></i><i></i><i></i></div>
+    <main class="cartao fim">
+      ${topo}
       ${r.revisar.length ? `
         <h3 class="modulo">PARA REVISAR</h3>
         <ul class="revisar">
@@ -542,8 +558,8 @@ document.addEventListener("click", ev => {
   else if (a === "naosei") { if (!E.respondida) conferir(true); }
   else if (a === "encerrar") fim();
   else if (a === "ouvir") falar(alvo.dataset.texto);
-  else if (a === "repetir-revisar") comecar(E.ultimaRodada.revisar.map(([f]) => f), true);
-  else if (a === "repetir") comecar(E.ultimaRodada.originais, E.ultimaRodada.aleatoria);
+  else if (a === "repetir-revisar") comecar(E.ultimaRodada.revisar.map(([f]) => f), true, true);
+  else if (a === "repetir") comecar(E.ultimaRodada.originais, E.ultimaRodada.aleatoria, E.ultimaRodada.revisao);
   else if (a === "voltar") history.back();
   else if (a === "backup") fazerBackup();
   else if (a === "limpar") limparHistorico();
