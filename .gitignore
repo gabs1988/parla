@@ -1,0 +1,7 @@
+# Segurança extra: as frases do curso e os PDFs nunca vão para o GitHub.
+# (Eles nem ficam nesta pasta; isto só protege contra uma cópia por engano.)
+*.pdf
+*frases*.json
+*backup*.json
+banco.json
+historico.json
