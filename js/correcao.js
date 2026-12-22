@@ -6,6 +6,7 @@
    - espaço sobrando no começo ou no fim é ignorado;
    - o apóstrofo tipográfico do PDF (’) vale o mesmo que o do teclado (');
    - "a/b" aceita "a", "b" ou "a/b";  "zitto(a)" aceita "zitto", "zitta" ou "zitto(a)";
+     "zitti(e)" aceita "zitti" ou "zitte";  "stare (da) soli" aceita "stare da soli" ou "stare soli";
    - frases com a mesma tradução em português (e a mesma nota) são todas aceitas.
 
    A comparação de textos reproduz o difflib.SequenceMatcher do Python (sem "junk"),
@@ -15,7 +16,9 @@ const Correcao = (() => {
   const APOSTROFOS = { "\u2019": "'", "\u2018": "'", "\u02bc": "'", "\u00b4": "'", "`": "'",
                        "\u201c": '"', "\u201d": '"', "\u00a0": " " };
   const PONTUACAO_TOLERADA = new Set('.,!?;:"«»…¡¿');
-  const RE_GENERO = /([\p{L}\p{N}_]+?)([oe])\(a\)/gu;
+  const RE_GENERO = /([\p{L}\p{N}_]+?)([oie])\(([ae])\)/gu;
+  const RE_OPCIONAL = / \(([\p{L}\p{N}_]+)\) /gu;
+  const LIMITE_PARECIDA = 0.5;  // abaixo disso não destaca letra por letra
 
   const chars = s => Array.from(s);
 
@@ -48,7 +51,14 @@ const Correcao = (() => {
         RE_GENERO.lastIndex = 0;
         if (RE_GENERO.test(forma)) {
           formas.push(forma.replace(RE_GENERO, (_, a, b) => a + b));
-          formas.push(forma.replace(RE_GENERO, (_, a) => a + "a"));
+          formas.push(forma.replace(RE_GENERO, (_, a, b, c) => a + c));
+        }
+      }
+      for (const forma of [...formas]) {
+        RE_OPCIONAL.lastIndex = 0;
+        if (RE_OPCIONAL.test(forma)) {
+          formas.push(forma.replace(RE_OPCIONAL, (_, p) => " " + p + " "));
+          formas.push(forma.replace(RE_OPCIONAL, " "));
         }
       }
       for (const f of formas) if (!aceitas.includes(f)) aceitas.push(f);
@@ -157,10 +167,11 @@ const Correcao = (() => {
     const r = normalizar(resposta);
     const alvos = aceitas.map(a => [a, normalizar(a)]);
     for (const [original, alvo] of alvos)
-      if (r === alvo) return { certo: true, quase: false, esperado: original, dica: "", trechos: [] };
+      if (r === alvo) return { certo: true, quase: false, esperado: original, dica: "", trechos: [], parecida: true };
     for (const [original, alvo] of alvos)
       if (solto(r) === solto(alvo))
-        return { certo: true, quase: true, esperado: original, dica: observacao(r, alvo), trechos: diferencas(r, alvo) };
+        return { certo: true, quase: true, esperado: original, dica: observacao(r, alvo), trechos: diferencas(r, alvo),
+                 parecida: true };
 
     // a mais parecida (empate: a primeira, como o max() do Python)
     let melhor = alvos[0], nota = -1;
@@ -175,7 +186,8 @@ const Correcao = (() => {
     else if (semAcentos(rs) === semAcentos(als)) dica = "Erro de acento.";
     else if (rs.replaceAll(" ", "") === als.replaceAll(" ", "")) dica = "Erro de espaço (palavras juntas/separadas).";
     else if (rs.replaceAll("'", "").replaceAll(" ", "") === als.replaceAll("'", "").replaceAll(" ", "")) dica = "Erro de apóstrofo.";
-    return { certo: false, quase: false, esperado: original, dica, trechos: diferencas(r, alvo) };
+    const parecida = semelhanca(r, alvo) >= LIMITE_PARECIDA;
+    return { certo: false, quase: false, esperado: original, dica, trechos: diferencas(r, alvo), parecida };
   }
 
   return { normalizar, respostasAceitas, corrigir, diferencas, semelhanca };

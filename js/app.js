@@ -308,7 +308,8 @@ function acao() {
   else conferir(false);
 }
 
-const visivel = t => t.replaceAll(" ", "·");
+// Só um trecho feito apenas de espaços vira "·" (senão o erro de espaço fica invisível).
+const visivel = t => (t.trim() === "" ? t.replaceAll(" ", "·") : t);
 
 function trechosHtml(trechos, lado) {  // lado 1 = resposta, 2 = esperado
   const cls = lado === 1 ? "errado" : "faltou";
@@ -346,15 +347,19 @@ function conferir(desistiu) {
   if (res.certo) {
     tipo = "ok";
     html = `<p class="titulo">✔ Giusto!</p>`;
-    if (res.quase) html += `<p class="ambar-t">${esc(res.dica)}</p><p><span class="rot">No PDF:</span> ${trechosHtml(res.trechos, 2)}</p>`;
+    if (res.quase) html += `<p class="ambar-t">${esc(res.dica)}</p>
+      <div class="linha"><span class="rot">No PDF</span><span class="frase certa">${trechosHtml(res.trechos, 2)}</span></div>`;
   } else if (desistiu) {
     tipo = "sei";
     html = `<p class="rot">A resposta é:</p><p class="forte">${esc(res.esperado)}</p>`;
   } else {
     tipo = "erro";
+    // Resposta muito diferente: destacar letra por letra só polui; mostra as duas inteiras.
+    const escrita = res.parecida ? trechosHtml(res.trechos, 1) : esc(resposta.trim());
+    const certa = res.parecida ? trechosHtml(res.trechos, 2) : esc(res.esperado);
     html = `<p class="titulo">✘ Non proprio…</p>
-            <p><span class="rot">Você escreveu:</span> ${trechosHtml(res.trechos, 1)}</p>
-            <p><span class="rot">Correto:</span> ${trechosHtml(res.trechos, 2)}</p>`;
+            <div class="linha"><span class="rot">Você escreveu</span><span class="frase">${escrita}</span></div>
+            <div class="linha"><span class="rot">Correto</span><span class="frase certa">${certa}</span></div>`;
     if (res.dica) html += `<p class="ambar-t">${esc(res.dica)}</p>`;
   }
   const outras = E.aceitas.filter(a => a !== res.esperado);

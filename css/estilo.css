@@ -145,9 +145,13 @@ button, input { font: inherit; color: inherit; }
 .res.ok .titulo { color: var(--verde-esc); } .res.erro .titulo { color: var(--vermelho); }
 .res .rot { color: var(--suave); font-size: 14px; margin-right: 4px; }
 .res .forte { font-size: 18px; font-weight: 700; }
-mark { border-radius: 3px; padding: 0 1px; font-weight: 700; }
-mark.errado { background: #f6c4c8; color: var(--vermelho-esc); }
-mark.faltou { background: #bfe5cf; color: var(--verde-esc); text-decoration: underline; }
+.res .linha { display: grid; gap: 1px; margin-top: 4px; }
+.res .linha .rot { font-size: 12px; text-transform: uppercase; letter-spacing: .04em; }
+.res .frase { font-size: 18px; line-height: 1.45; }
+.res .frase.certa { font-weight: 600; }
+mark { border-radius: 4px; padding: 1px 2px; font-weight: inherit; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+mark.errado { background: #f8d3d6; color: var(--vermelho-esc); }
+mark.faltou { background: #c9ebd7; color: var(--verde-esc); }
 .ouvir { justify-self: start; margin-top: 4px; border: 0; background: rgba(255, 255, 255, .7); border-radius: 10px; padding: 8px 12px; cursor: pointer; font-size: 15px; }
 
 /* fim */
